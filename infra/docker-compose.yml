@@ -1,0 +1,92 @@
+services:
+  db:
+    image: postgres:15
+    container_name: telemetry-db
+    restart: unless-stopped
+    env_file:
+      - ./env/postgres.env
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/postgres-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U telemetry -d telemetry"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ingestion:
+    build: ../ingestion-service
+    image: ingestion-service:latest
+    container_name: ingestion-service
+    restart: unless-stopped
+    env_file:
+      - ./env/ingestion.env
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    # If running locally with GCP service account, mount credentials:
+    volumes:
+      - ./gcp-key.json:/secrets/gcp-key.json:ro
+    environment:
+      - GOOGLE_APPLICATION_CREDENTIALS=/secrets/gcp-key.json
+
+  aggregator:
+    build: ../aggregator-service
+    image: aggregator-service:latest
+    container_name: aggregator-service
+    restart: unless-stopped
+    env_file:
+      - ./env/aggregator.env
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./gcp-key.json:/secrets/gcp-key.json:ro
+    environment:
+      - GOOGLE_APPLICATION_CREDENTIALS=/secrets/gcp-key.json
+
+  analytics:
+    build: ../analytics-api
+    image: analytics-api:latest
+    container_name: analytics-api
+    restart: unless-stopped
+    env_file:
+      - ./env/analytics.env
+    ports:
+      - "9000:9000"
+    depends_on:
+      - db
+
+  dashboard:
+    build: ../dashboard-ui
+    image: dashboard-ui:latest
+    container_name: dashboard-ui
+    restart: unless-stopped
+    # nginx inside the container listens on port 80 by default
+    ports:
+      - "3000:80"
+    depends_on:
+      - analytics
+  mv-refresher:
+    image: postgres:15
+    container_name: mv-refresher
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    command: >
+      sh -c '
+        echo "Starting MV refresher loop...";
+        while true; do
+          echo "Refreshing mv_top_videos...";
+          PGPASSWORD=telemetry psql -h db -U telemetry -d telemetry \
+            -c "REFRESH MATERIALIZED VIEW mv_top_videos;";
+          sleep 30;
+        done
+      '
+
+volumes:
+  db_data: {}

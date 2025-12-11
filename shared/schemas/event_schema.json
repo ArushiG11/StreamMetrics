@@ -1,0 +1,46 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "TelemetryEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "user_id",
+    "session_id",
+    "region",
+    "event_type",
+    "content_id",
+    "timestamp"
+  ],
+  "properties": {
+    "user_id": {
+      "type": "string",
+      "description": "Unique identifier of the user"
+    },
+    "session_id": {
+      "type": "string",
+      "description": "Unique identifier of the playback session"
+    },
+    "region": {
+      "type": "string",
+      "description": "Region or country code (e.g. US, IN)"
+    },
+    "event_type": {
+      "type": "string",
+      "description": "Type of event (PLAY, PAUSE, LIKE, PROGRESS_25, etc.)"
+    },
+    "content_id": {
+      "type": "string",
+      "description": "Unique identifier of the content/video"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO8601 timestamp in UTC"
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Arbitrary JSON payload with event-specific attributes",
+      "additionalProperties": true
+    }
+  }
+}
